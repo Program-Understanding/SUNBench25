@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code</title>
+    <style>
+        body {
+	    font-family: 'Courier New', Courier, monospace;
+        }
+        .main {
+            display: flex;
+            justify-content: space-between;
+            margin: 0;
+            padding: 20px;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+        .column {
+            width: 30%;
+            height: 90%;
+            overflow-y: auto; /* Enables vertical scrolling */
+            padding: 10px;
+            border: 1px solid #ccc;
+            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.1);
+            background-color: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+  <strong>Question:</strong>{{ question }}<br>
+  <strong>Groundtruth:</strong>{{ groundtruth }}<br>
+  <strong>Program:</strong>{{ program_path }}<br>
+  <div class="main">
+    <div class="column">
+      <h2>Disassembly</h2>
+      <div id='disresult'>Processing...please wait.</div>
+    </div>
+    <div class="column">
+        <h2>Decompilation</h2>
+      <div id='decresult'>Processing...please wait.</div>
+    </div>
+    <div class="column">
+      <h2>Source</h2>
+      <pre><code>{% for line in source_text %}{{ line }}{% endfor %}</code></pre>
+    </div>
+  </div>
+
+
+  <script>
+    console.log("running the script...")
+    var program_path = "{{ program_path }}"
+        document.addEventListener('DOMContentLoaded', function() {
+            // Automatically make a fetch call to the Flask route when the page loads
+            fetch("/disassembly", { "method": "POST",
+				    "headers": {"Content-Type":"application/json"},
+				    "body": JSON.stringify({"program_path": program_path})})
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    // Render the result in the designated div
+                    document.getElementById('disresult').innerHTML = data.result
+		    document.getElementById('decresult').innerHTML = data.decompilation
+                })
+                .catch(error => {
+                    document.getElementById('disresult').innerHTML = 'An error occurred while running the process.';
+                    console.error('There was a problem with the fetch operation:', error);
+                });
+        });
+    </script>
+  
+</body>
+</html>

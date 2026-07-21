@@ -1,0 +1,582 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+  <h1>{{ test_name }} {{ title }}</h1>
+
+  <form id="filterForm">
+    Datasets and tools
+    <label>
+      <input type="radio" name="filter" value="all" checked />
+      all
+    </label>
+    <label>
+      <input type="radio" name="filter" value="textfilter" />
+      dataset filter
+      <input type="text" id="filterText" placeholder="filter"
+	     onkeydown="handleFilterKeyDown(event)"
+	     />
+    </label>
+
+    <br>
+    Specific Tools:
+    <label>
+      <input type="radio" name="filter" value="ghidra-xrefs"/>
+      ghidra-xrefs
+    </label>
+
+    <label>
+      <input type="radio" name="filter" value="ida-cfg"/>
+      ida-cfg
+    </label>
+
+    <label>
+      <input type="radio" name="filter" value="angr-cfg"/>
+      angr-cfg
+    </label>
+
+    <label>
+      <input type="radio" name="filter" value="angr-reaching"/>
+      angr-reaching
+    </label>
+
+    <label>
+      <input type="radio" name="filter" value="angr-sym"/>
+      angr-sym
+    </label>
+
+    
+    <label>
+      <input type="radio" name="filter" value="angr-sym,angr-cfg,angr-reaching"/>
+      all three angr tools
+    </label>
+    
+    <label>
+      <input type="radio" name="filter" value="jakstab-cfg"/>
+      jakstab-cfg
+    </label>
+
+    <label>
+      <input type="radio" name="filter" value="sja"/>
+      sja
+    </label>
+
+    <label>
+      <input type="radio" name="filter" value="frigg"/>
+      frigg
+    </label>
+
+    <label>
+      <input type="radio" name="filter" value="rose"/>
+      rose
+    </label>
+
+    <label>
+      <input type="radio" name="filter" value="ooanalyzer"/>
+      ooanalyzer
+    </label>
+
+    <label>
+      <input type="radio" name="filter" value="toolfilter" />
+      tool filter
+      <input type="text" id="filterTool" placeholder="filter"
+	     onkeydown="handleFilterToolKeyDown(event)"
+	     />
+    </label>
+
+
+
+    
+    <br>
+    Interesting Results:
+    <label>
+      <input type="radio" name="filter" value="all-tools-right"/>
+      All tools got it right
+    </label>
+    <label>
+      <input type="radio" name="filter" value="all-tools-wrong"/>
+      All tools got it wrong or invalid
+    </label>
+    <label>
+      <input type="radio" name="filter" value="one-tool-right"/>
+      Only one tool got it right
+    </label>
+  </form>
+  
+  <br>
+  <form action="{{ url_for('export') }}" method="POST" onsubmit="includeFilter()">
+    <input type="hidden" id="exportFilterValue" name="exportFilterValue">
+    <input type="hidden" id="exportRequestValue" name="exportRequestValue" value={{ request }}>
+    <button type="submit">Export ALL to Excel</button>
+    <button type="button" id="compareTools">Compare Two Tools</button>
+    <input type="text" id="comparetool1" placeholder="tool filter"/>
+    <input type="text" id="comparetool2" placeholder="tool filter"/>
+    <input type="checkbox" id="comparedetails" checked=false >include details</input>
+    <br>
+  </form>
+
+  
+<p>
+  Total Analysis:<span id="summary_count" style="color:brown;">unknown</span>&nbsp;&nbsp;
+  Correct:<span id="span_correct" style="color:green;">unknown</span>&nbsp;&nbsp;
+  Incorrect:<span id="span_incorrect" style="color:red;">unknown</span>&nbsp;&nbsp;
+  Timeout:<span id="span_timeout" style="color:red;">unknown</span>&nbsp;&nbsp;
+  Invalid:<span id="span_invalid" style="color:purple;">unknown</span>&nbsp;&nbsp;
+  Right:<span id="summary_right" style="color:green;">unknown</span>&nbsp;&nbsp;
+  Wrong:<span id="summary_wrong" style="color:red;">unknown</span>&nbsp;&nbsp;
+  Over:<span id="summary_over" style="color:blue;">unknown</span>&nbsp;&nbsp;
+  Under:<span id="summary_under" style="color:blue;">unknown</span>&nbsp;&nbsp;
+  Empty:<span id="summary_empty" style="color:red;">unknown</span>&nbsp;&nbsp;
+<br>
+  Total Datasets:<span id="summary_ds_count" style="color:brown;">unknown</span>&nbsp;&nbsp;
+  How often no tool got it right:<span id="summary_no_tool" style="color:brown">unknown</span>&nbsp;&nbsp;
+  How often only one tool got it right:<span id="summary_one_tool" style="color:brown">unknown</span>&nbsp;&nbsp;
+  How often any tool got it right:<span id="summary_any_tool" style="color:brown">unknown</span>&nbsp;&nbsp;
+<br>
+</p>
+There were <span id="summary_tools" style="color:brown;"> unknown</span> tools but they may not have run on all datasets, this
+can effect some of the numbers shown above.
+
+  {% set ns = namespace(count = 0) %}
+  <div id='results-rows'>
+  <ul>
+
+  {% for challenge in challenges | sort(attribute="name") %}
+
+    <span id="row{{ ns.count }}">
+    {% set ns.count = ns.count + 1 %}
+
+    <li>
+
+    
+    {% if challenge.details | length > 1 %}
+        <span class="toggle" onclick="toggleDetails(this)">+</span>
+    {% endif %}
+
+    {{ challenge.name }}:  {{ challenge.score}}
+
+    {% if challenge.score == "YES" %}
+    🙂
+    {% endif %}
+
+    {{ challenge.summary }}	
+
+    {% if challenge.logexists %}
+        <a href= {{ "/log/" + challenge.log }} >log</a>
+    {% else %}
+        <span style="color: lightgray;">log not available</span>
+    {% endif %}    
+
+    <a href= {{ "/disdecomp/" + challenge.disdecomp }} >code</a>
+    <div class="details">
+      <ul>
+      {% for ll in challenge.details %}      
+        <li>{{ ll }}</li>
+      {% endfor %}
+      </ul>
+    </div>
+    </li>
+
+    </span>
+  {% endfor %}
+  </ul>
+  </div>
+  <div id="comparison-data">
+    <p>
+      <span id="tool1r" style="color: green;">
+	Tool1right</span> got the following right whereas <span id="tool2w" style="color: red;">
+	Tool2wrong</span> did not:
+      <ul><div id ="tool1-right"></div></ul>
+      <span id="tool2r" style="color: green;">
+	Tool2right</span> got the following right whereas <span id="tool1w" style="color: red;">
+	Tool1wrong</span> did not:
+      <ul><div id ="tool2-right"></div></ul>
+  </div>
+  <script>
+
+    
+    function handleFilterKeyDown(event) {
+	if (event.key === "Enter") {
+	    const inputText=event.target.value;
+	    event.preventDefault();
+	    console.log("filter:",inputText);
+	}
+    }
+
+    function handleFilterToolKeyDown(event) {
+	if (event.key === "Enter") {
+	    const inputText=event.target.value;
+	    event.preventDefault();
+	    console.log("filter:",inputText);
+	}
+    }
+
+    
+  function includeFilter() {
+      // move data to the excel submission as needed
+      const selectedValue = document.querySelector('input[name="filter"]:checked');
+      console.log("moving to export ");
+      console.log(selectedValue);
+      if (selectedValue) {
+	  document.getElementById('exportFilterValue').value = selectedValue.value;
+      }
+  }
+    
+    
+  function toggleDetails(element) {
+      console.log("find it")
+      console.log(element)
+        const details = element.nextElementSibling.nextElementSibling.nextElementSibling; // Get the next sibling (details div)
+        if (details.style.display === "none" || details.style.display === "") {
+            details.style.display = "block"; // Show details
+            element.textContent = "-"; // Change "+" to "-"
+        } else {
+            details.style.display = "none"; // Hide details
+            element.textContent = "+"; // Change "-" back to "+"
+        }
+  }
+
+
+  // returns a list of all challenges for the same dataset but different tools
+  function other_tool_results(name, challenges) {
+      const index = name.indexOf("--")
+      if (index == -1) {
+	  alert("huh? expected '--' in " + name);
+      }
+      dataset = name.substring(0,index)
+      console.log("dataset is: " + dataset)
+      let results = []
+      challenges.forEach(challenge => {
+	  if (challenge.name.startsWith(dataset) && challenge.name != name) {
+	      results.push(challenge);
+	  }
+      });
+      return results;
+
+  }
+
+  
+  // If you add a new filter, be sure to add support for it here
+  // We also care about how many tools there are... 5 right now
+  function filter_includes(challenge, filter, challenges) {
+
+      const TOOL_COUNT = 7;
+
+      if (filter == "all") {
+	  return true;
+      }
+      if (filter =="textfilter") {
+	  return challenge.name.includes(document.getElementById("filterText").value)
+      }
+
+      if (filter =="toolfilter") {
+	  return challenge.tool.includes(document.getElementById("filterTool").value)
+      }
+      
+      if (filter == "ghidra-xrefs") {
+	  return challenge.name.endsWith("--ghidra-xrefs-results");
+      }
+      if (filter == "ida-cfg") {
+	  return challenge.name.endsWith("--ida-cfg-results");
+      }
+      if (filter == "angr-cfg") {
+	  return challenge.name.endsWith("--angr-cfg-results");
+      }
+      if (filter == "angr-sym") {
+	  return challenge.name.endsWith("--angr-sym-results");
+      }
+      if (filter == "angr-reaching") {
+	  return challenge.name.endsWith("--angr-reaching-results");
+      }
+
+      if (filter == "angr-sym,angr-cfg,angr-reaching") {
+	  return (challenge.name.endsWith("--angr-reaching-results") ||
+		  challenge.name.endsWith("--angr-sym-results") ||
+		  challenge.name.endsWith("--angr-cfg-results"));
+      }
+
+      if (filter == "sja") {
+	  return challenge.name.endsWith("--sja-results");
+      }
+      if (filter == "jakstab-cfg") {
+	  return challenge.name.endsWith("--jakstab-cfg-results");
+      }
+      if (filter == "frigg") {
+	  return challenge.name.endsWith("--frigg-results");
+      }
+      if (filter == "rose") {
+	  return challenge.name.endsWith("--rose-results");
+      }
+      if (filter == "ooanalyzer") {
+	  return challenge.name.endsWith("--ooanalyzer-results");
+      }
+      
+      if (filter == "all-tools-right") {
+	  // our result must be correct.
+	  if (challenge.score != "YES") {
+	      return false;
+	  }
+	  // all other results with same dataset must be correct
+	  others = other_tool_results(challenge.name,challenges)
+	  // Taking away the requirement that we have data for ALL tools
+	  //if (others.length != TOOL_COUNT-1 ) {
+	  //    return false;
+	  //}
+	  result = true;
+	  others.forEach(c => {
+	      if (c.score != "YES") {
+		  result = false;
+		  return;
+	      }
+	  });
+	  return result
+      }
+
+      if (filter == "all-tools-wrong") {
+	  // our result must be wrong
+	  if (challenge.score == "YES") {
+	      return false;
+	  }
+	  // all other results with same dataset must be wrong or invalid
+	  others = other_tool_results(challenge.name,challenges)
+	  // Taking away the requirement that we have data for ALL tools
+	  //if (others.length != TOOL_COUNT-1 ) {
+	  //    return false;
+	  //}
+	  result = true;
+	  others.forEach(c => {
+	      if (c.score == "YES") {
+		  result = false
+		  return;
+	      }
+	  });
+	  return result;
+      }
+
+      if (filter == "one-tool-right") {
+	  // our results must be correct
+	  if (challenge.score != "YES") {
+	      return false;
+	  }
+	  // all other results must be wrong.
+	  others = other_tool_results(challenge.name,challenges)
+	  // Taking away the requirement that we have data for ALL tools
+	  //if (others.length != TOOL_COUNT-1 ) {
+	  //    return false;
+	  //}
+	  result = true;
+	  others.forEach(c => {
+	      if (c.score == "YES") {
+		  result = false;
+		  return;
+	      }
+	  });
+	  return result;
+      }
+
+      
+      
+      return false;
+  }
+
+
+    function renderComparison(challenges, tool1, tool2, withDetails) {
+      document.getElementById('results-rows').style.display = 'none';
+      document.getElementById('comparison-data').style.display = 'block';
+      console.log("compare " + tool1 + " vs. " + tool2);
+/*
+      <div id ="tool1-right"></div>
+      <div id ="tool2-right"></div>
+*/
+      document.getElementById('tool1r').textContent = tool1
+      document.getElementById('tool1w').textContent = tool1
+      document.getElementById('tool2r').textContent = tool2
+      document.getElementById('tool2w').textContent = tool2
+
+      let tool1Right = new Set();
+      let tool2Right = new Set();
+      
+      challenges.forEach(challenge => {
+	  if (challenge.tool.includes(tool1) && challenge.score === "YES") {
+	      tool1Right.add(challenge.dataset)
+	  }
+	  if (challenge.tool.includes(tool2) && challenge.score === "YES") {
+	      tool2Right.add(challenge.dataset)
+	  }
+      });
+      document.getElementById('tool1-right').innerHTML = ''; 
+      tool1Right.forEach(dataset => {
+	  if (!tool2Right.has(dataset)) {
+	      let newListItem = document.createElement('li');
+	      if (withDetails) {
+		  rightC = challenges.find(challenge => challenge.dataset === dataset && challenge.tool.includes(tool1));
+		  wrongC = challenges.find(challenge => challenge.dataset === dataset && challenge.tool.includes(tool2));
+		  newListItem.textContent = dataset + " RIGHT DETAILS: " + rightC.details + " WRONG DETAILS: " + wrongC.details
+
+	      } else {
+		  newListItem.textContent = dataset;
+	      }
+	      
+
+              document.getElementById('tool1-right').appendChild(newListItem);
+	      
+	  }
+      });
+      document.getElementById('tool2-right').innerHTML = ''; 
+      tool2Right.forEach(dataset => {
+	  if (!tool1Right.has(dataset)) {
+	      let newListItem = document.createElement('li');
+	      if (withDetails) {
+		  rightC = challenges.find(challenge => challenge.dataset === dataset && challenge.tool.includes(tool2));
+		  wrongC = challenges.find(challenge => challenge.dataset === dataset && challenge.tool.includes(tool1));
+		  newListItem.textContent = dataset + " RIGHT DETAILS: " + rightC.details + " WRONG DETAILS: " + wrongC.details
+	      } else {
+		  newListItem.textContent = dataset;
+	      }
+              document.getElementById('tool2-right').appendChild(newListItem);
+	  }
+      });
+
+      
+  }
+    
+  
+  function renderTotals(challenges, filter) {
+
+      document.getElementById('results-rows').style.display = 'block';
+      document.getElementById('comparison-data').style.display = 'none';
+
+      
+      let count = 0;
+      let correct = 0;
+      let incorrect = 0;
+      let invalid = 0;
+      let timeout = 0;
+
+      let summary_right = 0
+      let summary_wrong = 0
+      let summary_under = 0
+      let summary_over = 0
+      let summary_empty = 0
+
+      let summary_no_tool = 0
+      let summary_one_tool = 0
+      let summary_any_tool = 0
+      
+      let index = 0;
+
+      let datasets = new Set();
+      let tools = new Set();
+      let datasetCorrectTools = new Map()
+      
+      challenges.forEach(challenge => {
+	  if (filter_includes(challenge,filter,challenges)) {
+	      datasets.add(challenge.dataset)
+	      tools.add(challenge.tool)
+	      if (!datasetCorrectTools.has(challenge.dataset)) {
+		  datasetCorrectTools.set(challenge.dataset,new Set())
+	      }
+	      document.getElementById("row"+index).style.display="block"; //show it
+	      console.log("show row " + index + ":" + challenge.name);
+	      count = count + 1;
+	      if (challenge.score == "YES") {
+		  correct = correct + 1;
+	      } else if (challenge.score == "NO") {
+		  incorrect = incorrect + 1;
+	      } else if (challenge.score == "timeout") {
+		  timeout = timeout + 1;
+	      } else {
+		  invalid = invalid + 1;
+	      }
+
+	      if (challenge.summary.startsWith("WRONG")) {
+		  summary_wrong = summary_wrong + 1
+	      } else if (challenge.summary.startsWith("RIGHT")) {
+		  summary_right = summary_right + 1
+		  datasetCorrectTools.get(challenge.dataset).add(challenge.tool)
+	      } else if (challenge.summary.startsWith("EMPTY")) {
+		  summary_empty = summary_empty + 1
+	      } else if (challenge.summary.startsWith("UNDER")) {
+		  summary_under = summary_under + 1
+	      } else if (challenge.summary.startsWith("OVER")) {
+		  summary_over = summary_over + 1
+	      }
+	      
+	  } else {
+	      document.getElementById("row"+index).style.display="none";
+	      console.log("hide row " + index + ":" + challenge.name);
+	  }
+	  index = index + 1;
+      });
+
+
+      // compute summary_no,one,any
+
+      datasets.forEach(dataset => {
+	  correctTools = datasetCorrectTools.get(dataset)
+	  if (correctTools.size == 1) {
+	      summary_one_tool = summary_one_tool + 1
+	  }
+	  if (correctTools.size == 0) {
+	      summary_no_tool = summary_no_tool + 1
+	  }
+	  if (correctTools.size > 0) {
+	      summary_any_tool = summary_any_tool + 1
+	  }
+      });
+
+      // now render
+      document.getElementById('summary_count').textContent = count;
+      document.getElementById('span_correct').textContent = correct;
+      document.getElementById('span_incorrect').textContent = incorrect;
+      document.getElementById('span_timeout').textContent = timeout;
+      document.getElementById('span_invalid').textContent = invalid;
+
+      // now render
+      document.getElementById('summary_right').textContent = summary_right;
+      document.getElementById('summary_wrong').textContent = summary_wrong;
+      document.getElementById('summary_over').textContent = summary_over;
+      document.getElementById('summary_under').textContent = summary_under;
+      document.getElementById('summary_empty').textContent = summary_empty;
+      document.getElementById('summary_ds_count').textContent = datasets.size;
+      document.getElementById('summary_tools').textContent = tools.size;
+      document.getElementById('summary_no_tool').textContent = summary_no_tool;
+      document.getElementById('summary_one_tool').textContent = summary_one_tool;
+      document.getElementById('summary_any_tool').textContent = summary_any_tool;
+      
+  }
+
+  document.getElementById('compareTools').addEventListener('click', function() {
+      renderComparison(challenges,
+		       document.getElementById('comparetool1').value,
+		       document.getElementById('comparetool2').value,
+		       document.getElementById('comparedetails').checked);
+  });
+    
+  const filterOptions = document.querySelectorAll('input[name="filter"]');
+  const challenges = {{ challenges  | sort(attribute="name") | tojson }};
+  
+  filterOptions.forEach(option => {
+      option.addEventListener('change',function() {
+	  const selectedFilter = this.value;
+	  console.log('you selected:' + selectedFilter);
+	  renderTotals(challenges,selectedFilter);
+
+      });
+  });
+
+  renderTotals(challenges,'all');
+
+
+
+
+
+  
+
+</script>
+
+
+  
+{% endblock content %}
+
+
